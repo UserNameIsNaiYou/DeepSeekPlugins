@@ -8,8 +8,8 @@ import type { Rule } from '../lib/core/types.js'
 
 const NOW = new Date('2026-12-10T12:00:00.000Z')
 
-function rule(tag: string, title: string): Rule {
-  return buildRule({ tag, title, checklist: ['条目'] }, NOW)
+function rule(tag: string, title: string, scenario = ''): Rule {
+  return buildRule({ tag, title, scenario, checklist: ['条目'] }, NOW)
 }
 
 test('buildTagTree：嵌套结构 + 子节点按码点序', () => {
@@ -22,8 +22,11 @@ test('buildTagTree：嵌套结构 + 子节点按码点序', () => {
   assert.equal(a?.children[0]?.children[0]?.segment, 'c')
 })
 
-test('renderSnapshotText：指南 + 计数 + 每条一行（tag — 标题 [id]）+ 缩进', () => {
-  const rules = [rule('api.错误处理', '接口错误统一走 errorHandler'), rule('git.提交', '提交信息用中文')]
+test('renderSnapshotText：指南 + 计数 + 每条一行（tag — 场景摘要 ｜ 标题 [id]）+ 缩进', () => {
+  const rules = [
+    rule('api.错误处理', '接口错误统一走 errorHandler', '调用接口出错时。'),
+    rule('git.提交', '提交信息用中文', '准备提交改动时。'),
+  ]
   const text = renderSnapshotText(rules)
   assert.ok(text.startsWith('<project-rules>\n'))
   assert.ok(text.endsWith('\n</project-rules>'))
@@ -32,11 +35,21 @@ test('renderSnapshotText：指南 + 计数 + 每条一行（tag — 标题 [id]�
   const lines = text.split('\n')
   assert.ok(lines.some(l => l === '- api'))
   assert.ok(lines.some(l => l === '  - 错误处理'))
-  assert.ok(lines.some(l => l.startsWith('    - api.错误处理 — 接口错误统一走 errorHandler [r-')))
+  assert.ok(lines.some(l => l.startsWith('    - api.错误处理 — 调用接口出错时。 ｜ 接口错误统一走 errorHandler [r-')))
   assert.ok(lines.some(l => l === '  - 提交'))
-  assert.ok(lines.some(l => l.startsWith('    - git.提交 — 提交信息用中文 [r-')))
+  assert.ok(lines.some(l => l.startsWith('    - git.提交 — 准备提交改动时。 ｜ 提交信息用中文 [r-')))
   const withId = lines.find(l => l.includes('接口错误统一走 errorHandler'))
   assert.match(withId ?? '', /\[r-[0-9a-f]{8}\]$/)
+})
+
+test('renderSnapshotText：场景摘要只取首行、超长截断，空场景退化为标题', () => {
+  const longScenario = `${'一'.repeat(80)}\n第二行不该出现在快照里`
+  const rules = [rule('长.场景', '标题', longScenario), rule('空.场景', '仅标题')]
+  const lines = renderSnapshotText(rules).split('\n')
+  const longLine = lines.find(l => l.includes('长.场景 — '))
+  assert.ok(longLine?.includes('… ｜ 标题 [r-'))
+  assert.ok(!longLine?.includes('第二行'))
+  assert.ok(lines.some(l => l.startsWith('    - 空.场景 — 仅标题 [r-')))
 })
 
 test('renderSnapshotText：空库给低噪说明', () => {

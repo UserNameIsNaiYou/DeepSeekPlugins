@@ -157,7 +157,7 @@ export function installTools(ctx, machine) {
         required: ['tag', 'title'],
         properties: {
             tag: { type: 'string', description: '点号分层的 tag，如 "接口.错误处理"；支持中文。' },
-            title: { type: 'string', description: '单行标题，同时作为 tag 树上的一句话说明。' },
+            title: { type: 'string', description: '单行标题，快照索引行上的约束摘要。' },
             scenario: { type: 'string', description: '适用场景。' },
             positive: { type: 'array', items: { type: 'string' }, description: '正例条目。' },
             negative: { type: 'array', items: { type: 'string' }, description: '反例条目。' },

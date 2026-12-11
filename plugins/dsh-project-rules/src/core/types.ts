@@ -13,7 +13,7 @@ export interface Rule {
   readonly id: string
   /** 点号分层的 tag（已规范化：ASCII 小写、段无非法字符）。 */
   readonly tag: string
-  /** 标题（单行，同时是 tag 树上的一句话说明）。 */
+  /** 标题（单行，快照索引行上的约束摘要）。 */
   readonly title: string
   /** 适用场景（可为空串）。 */
   readonly scenario: string

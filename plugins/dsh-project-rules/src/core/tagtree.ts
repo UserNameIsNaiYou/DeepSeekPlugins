@@ -2,7 +2,7 @@
  * tag 点号树的构建与快照渲染（纯函数，零 IO）。
  *
  * 快照 = 会话第 1 步注入的 user 消息正文：整棵 tag 树，每条一行
- * 「缩进 tag 段 — 标题 [id]」（标题即一句话说明）。
+ * 「缩进 tag 段 — 适用场景摘要 ｜ 标题 [id]」（场景判是否相关，标题说明约束）。
  * @module
  */
 
@@ -55,11 +55,26 @@ function freeze(node: MutableNode): TagNode {
   return { segment: node.segment, children, rules }
 }
 
+/** 快照索引行上适用场景摘要的最大字数。 */
+const SCENARIO_HINT_MAX = 60
+
+/**
+ * 取适用场景首行作为摘要：保持单行、超长截断，避免撑爆首步快照。
+ * 场景为空时返回空串，索引行退化为「tag — 标题 [id]」。
+ */
+function scenarioHint(scenario: string): string {
+  const firstLine = scenario.split(/\r?\n/, 1)[0]?.trim() ?? ''
+  if (firstLine.length <= SCENARIO_HINT_MAX) return firstLine
+  const head = firstLine.slice(0, SCENARIO_HINT_MAX - 1)
+  const boundary = Math.max(head.lastIndexOf('，'), head.lastIndexOf('。'), head.lastIndexOf('；'))
+  return `${boundary >= SCENARIO_HINT_MAX / 2 ? head.slice(0, boundary) : head}…`
+}
+
 /** 快照头部的使用指引（模型可见，低噪）。 */
 const SNAPSHOT_GUIDE = [
-  '当前工作区的项目规范规则库如下（每条一行：tag 路径 — 标题 [id]）。',
+  '当前工作区的项目规范规则库如下（每条一行：tag 路径 — 适用场景摘要 ｜ 标题 [id]）。',
   '使用方式：',
-  '- 与当前任务可能相关时，调用 query_rules（传 tags 或关键词）取相关规则全文，按检查清单落实；',
+  '- 对照适用场景判断与当前任务是否相关，相关时调用 query_rules（传 tags 或关键词）取规则全文，按检查清单落实；',
   '- 清单全部落实则不必提及规则；有遗漏才提醒用户；拿不准某条是否适用时先问用户；',
   '- 规则的新增/修改只对新开对话生效，本对话内不会变化。',
 ].join('\n')
@@ -87,7 +102,9 @@ function renderNode(node: TagNode, depth: number, lines: string[]): void {
   }
   for (const rule of node.rules) {
     const indent = '  '.repeat(depth)
-    lines.push(`${indent}- ${rule.tag} — ${rule.title} [${rule.id}]`)
+    const hint = scenarioHint(rule.scenario)
+    const summary = hint.length > 0 ? `${hint} ｜ ${rule.title}` : rule.title
+    lines.push(`${indent}- ${rule.tag} — ${summary} [${rule.id}]`)
   }
 }
 

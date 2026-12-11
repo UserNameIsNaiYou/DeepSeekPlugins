@@ -81,7 +81,7 @@ export function renderConsoleHtml() {
     <form id="form">
       <div class="row">
         <div><label>tag（点号分层，支持中文）</label><input id="f-tag" placeholder="接口.错误处理"></div>
-        <div><label>标题（tag 树上的一句话说明）</label><input id="f-title" placeholder="接口错误统一走 errorHandler"></div>
+        <div><label>标题（快照索引行上的约束摘要）</label><input id="f-title" placeholder="接口错误统一走 errorHandler"></div>
       </div>
       <div><label>适用场景</label><textarea id="f-scenario"></textarea></div>
       <div class="row">

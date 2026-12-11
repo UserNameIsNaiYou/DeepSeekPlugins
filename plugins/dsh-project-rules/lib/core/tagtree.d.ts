@@ -2,7 +2,7 @@
  * tag 点号树的构建与快照渲染（纯函数，零 IO）。
  *
  * 快照 = 会话第 1 步注入的 user 消息正文：整棵 tag 树，每条一行
- * 「缩进 tag 段 — 标题 [id]」（标题即一句话说明）。
+ * 「缩进 tag 段 — 适用场景摘要 ｜ 标题 [id]」（场景判是否相关，标题说明约束）。
  * @module
  */
 import type { HitStats, Rule } from './types.js';
