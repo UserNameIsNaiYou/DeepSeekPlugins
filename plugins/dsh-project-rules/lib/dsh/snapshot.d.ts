@@ -11,6 +11,4 @@
 import type { DshContext } from './dsh-contracts.js';
 import type { ExtractMachine } from './extract.js';
 /** 安装首步快照注入 + 口令状态机推进。返回卸载函数。 */
-export declare function installSnapshotInjection(ctx: DshContext, machine: ExtractMachine, opts?: {
-    projectRulesRoot?: string;
-}): () => void;
+export declare function installSnapshotInjection(ctx: DshContext, machine: ExtractMachine): () => void;

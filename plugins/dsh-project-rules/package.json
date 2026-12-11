@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "DSH 项目规范规则库：首步 user 快照注入、五个插件工具、双层写守卫、追加式合并、.trash 软删恢复、JSONL 命中统计、本地树形管理台。",
+  "description": "DSH 项目规范规则库：工作区内 Rules 存储、首步 user 快照注入、五个插件工具、双层写守卫、追加式合并、.trash 软删恢复、JSONL 命中统计、本地树形管理台。",
   "exports": {
     ".": "./lib/index.js",
     "./client": "./client/index.js",

@@ -4,15 +4,15 @@
  * 布局（tag 点号树即文件夹目录层级，支持中文）：
  *
  * ```text
- * <DSH_HOME>\project-rules\
- *   └── <工作区标识>\            ← cwd 规范化后 sha1 前 12 位十六进制
- *       ├── rules\               ← tag 树；一条规则一个 <id>.md
- *       ├── .trash\              ← 软删（保留原相对路径）
- *       ├── telemetry\hits.jsonl ← 命中记录（仅 query_rules 计数）
- *       └── workspace.json       ← { cwd, createdAt }（哈希 ↔ cwd 对应关系）
+ * <工作区 cwd>\Rules\
+ *   ├── rules\               ← tag 树；一条规则一个 <id>.md
+ *   ├── .trash\              ← 软删（保留原相对路径）
+ *   ├── telemetry\hits.jsonl ← 命中记录（仅 query_rules 计数）
+ *   └── workspace.json       ← { cwd, createdAt }（本工作区首次创建时间）
  * ```
  *
- * 写守卫的拦截范围 = 整个 `<DSH_HOME>\project-rules\`。
+ * 规则随工作区走：打开哪个工程就读写它根目录下 `Rules/`，切工程自动切库。
+ * workspaceKey（cwd 的 sha1 前 12 位）保留作展示标识，但不再参与目录名。
  * @module
  */
 
@@ -22,13 +22,16 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve, sep } from 'node:path'
 
+/** 工作区内规则库根目录名（固定）。 */
+export const RULES_DIR_NAME = 'Rules'
+
 /** 一个工作区的完整路径集合。 */
 export interface WorkspacePaths {
-  /** 插件管理的总根：`<DSH_HOME>\project-rules`。 */
+  /** 兼容字段：仍指向工作区内规则库根（不再是 DSH_HOME 下的总根）。 */
   readonly projectRulesRoot: string
-  /** 工作区标识（cwd 的 sha1 前 12 位十六进制）。 */
+  /** 工作区标识（cwd 的 sha1 前 12 位十六进制），仅作展示。 */
   readonly workspaceKey: string
-  /** 工作区目录：`...\<工作区标识>`。 */
+  /** 工作区目录：`<cwd>\Rules`。 */
   readonly workspaceDir: string
   /** 规则存储根（tag 树）：`...\rules`。 */
   readonly storeDir: string
@@ -69,16 +72,14 @@ export function workspaceKeyOf(cwd: string): string {
 
 /**
  * 派生工作区路径集合（纯计算，不建目录）。
- * @param cwd - 会话工作目录（绝对路径）。
- * @param homeOverride - 测试用 DSH_HOME 覆盖。
+ * @param cwd - 会话工作目录（绝对路径）；规则库 = `<cwd>\Rules`。
+ * @param _homeOverride - 兼容旧签名；新布局不再依赖 DSH_HOME。
  */
-export function resolveWorkspace(cwd: string, homeOverride?: string): WorkspacePaths {
-  const home = homeOverride !== undefined ? resolve(homeOverride) : dshHome()
+export function resolveWorkspace(cwd: string, _homeOverride?: string): WorkspacePaths {
   const workspaceKey = workspaceKeyOf(cwd)
-  const projectRulesRoot = join(home, 'project-rules')
-  const workspaceDir = join(projectRulesRoot, workspaceKey)
+  const workspaceDir = join(resolve(cwd), RULES_DIR_NAME)
   return {
-    projectRulesRoot,
+    projectRulesRoot: workspaceDir,
     workspaceKey,
     workspaceDir,
     storeDir: join(workspaceDir, 'rules'),
@@ -90,21 +91,11 @@ export function resolveWorkspace(cwd: string, homeOverride?: string): WorkspaceP
 }
 
 /**
- * 由已知工作区标识派生路径集合（管理台按 key 访问时用；cwd 仅作展示兜底）。
+ * 兼容入口：由 cwd 派生（key 仅作展示标识，不再用于定位目录）。
+ * @deprecated 新代码直接用 resolveWorkspace(cwd)。
  */
-export function resolveWorkspaceByKey(home: string, key: string, cwd = key): WorkspacePaths {
-  const projectRulesRoot = join(home, 'project-rules')
-  const workspaceDir = join(projectRulesRoot, key)
-  return {
-    projectRulesRoot,
-    workspaceKey: key,
-    workspaceDir,
-    storeDir: join(workspaceDir, 'rules'),
-    trashDir: join(workspaceDir, '.trash'),
-    telemetryFile: join(workspaceDir, 'telemetry', 'hits.jsonl'),
-    workspaceMetaFile: join(workspaceDir, 'workspace.json'),
-    cwd,
-  }
+export function resolveWorkspaceByKey(_home: string, key: string, cwd = key): WorkspacePaths {
+  return resolveWorkspace(cwd)
 }
 
 /** 确保工作区目录骨架存在（幂等），并落 workspace.json（仅首次写入）。 */
@@ -132,14 +123,15 @@ export function ruleFilePath(storeDir: string, tag: string, id: string): string 
  * 同步字符串级越界判定（写守卫第一层用，不碰文件系统）。
  * 处理相对路径（按 cwd 解析）与 `..` 回溯；Windows 下大小写不敏感。
  * @param candidate - 待判定的路径字符串（可能相对）。
- * @param opts - `root` 越界根（默认规则库总根），`cwd` 相对路径基准。
+ * @param opts - `root` 越界根（默认 `<cwd>\Rules`），`cwd` 相对路径基准。
  * @returns 是否落在规则库范围内。
  */
 export function isInsideRulesRoot(
   candidate: string,
   opts: { root?: string; cwd?: string } = {},
 ): boolean {
-  const root = resolve(opts.root ?? join(dshHome(), 'project-rules'))
+  const baseCwd = resolve(opts.cwd ?? process.cwd())
+  const root = resolve(opts.root ?? join(baseCwd, RULES_DIR_NAME))
   if (typeof candidate !== 'string' || candidate.trim().length === 0) return false
   let absolute: string
   try {
@@ -167,7 +159,7 @@ function normalizeForCompare(path: string): string {
 }
 
 /**
- * 列出 `project-rules` 根下已存在的全部工作区（管理台用；只读）。
+ * 列出 `Rules` 根下已存在的全部工作区（兼容保留；只读）。
  */
 export async function listWorkspaceKeys(projectRulesRoot: string): Promise<string[]> {
   try {

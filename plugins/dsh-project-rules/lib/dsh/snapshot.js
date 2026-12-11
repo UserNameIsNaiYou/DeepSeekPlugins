@@ -8,16 +8,14 @@
  * 同一监听器还负责推进提炼状态机（口令由用户消息文本触发）。
  * @module
  */
-import { join } from 'node:path';
 import { RULES_SOURCE_KIND, createUserTextMessage } from './helpers.js';
-import { dshHome, ensureWorkspace, resolveWorkspace } from '../core/paths.js';
+import { ensureWorkspace, resolveWorkspace } from '../core/paths.js';
 import { listRules } from '../core/store.js';
 import { renderSnapshotText } from '../core/tagtree.js';
 /** 快照消息的 form 标记（语义：可执行指令，与 AGENTS.md 同类）。 */
 const SNAPSHOT_FORM = 'instructions';
 /** 安装首步快照注入 + 口令状态机推进。返回卸载函数。 */
-export function installSnapshotInjection(ctx, machine, opts = {}) {
-    const projectRulesRoot = opts.projectRulesRoot ?? join(dshHome(), 'project-rules');
+export function installSnapshotInjection(ctx, machine) {
     const dispose = ctx.on('agent/pre-step', async (payload, next) => {
         const decision = await next();
         const { agent, messages, turn, step, signal } = payload;
@@ -52,7 +50,6 @@ export function installSnapshotInjection(ctx, machine, opts = {}) {
         const entered = decision.messages.toSpliced(lastClaimed < 0 ? decision.messages.length : lastClaimed + 1, 0, snapshot);
         return { ...decision, messages: entered };
     });
-    void projectRulesRoot;
     return dispose;
 }
 /** 本步或本会话是否已注入过快照（幂等保护）。 */

@@ -9,7 +9,7 @@
 - **本地管理台**：左 tag 树（命中热力、0 命中标灰）+ 右六字段编辑，直落盘；`.trash` 回收站可恢复。
 - **命中统计**：仅 `query_rules` 计数（同次调用同条只记一次，提炼期不计），JSONL 落盘。
 
-规则库位置：`<DSH_HOME>\project-rules\<工作区标识>\rules\<tag 层级>\<id>.md`（tag 即文件夹层级，支持中文）。按工作区隔离，切项目自动切库。
+规则库位置：`<工作区 cwd>\Rules\rules\<tag 层级>\<id>.md`（tag 即文件夹层级，支持中文）。规则随工程走，打开哪个工作区就读写它的 `Rules/`，切项目自动切库。
 
 详细说明见 [docs/DETAIL.md](docs/DETAIL.md)；宿主 API 契约与核实记录见 [docs/VERSION-NOTES.md](docs/VERSION-NOTES.md)。
 
@@ -19,7 +19,7 @@
 pnpm install
 pnpm build   # tsc: src/ → lib/
 pnpm check   # 类型检查（src + tests）
-pnpm test    # 构建 + 类型检查 + node --test（当前 51 个测试）
+pnpm test    # 构建 + 类型检查 + node --test（当前 43 个测试）
 ```
 
 要求 Node ≥ 24（测试直接用 `node --test` 跑 TypeScript 测试文件）。运行时零第三方依赖，只 import `node:` 内置模块。

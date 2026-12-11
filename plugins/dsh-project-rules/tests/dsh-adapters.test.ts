@@ -20,7 +20,8 @@ let cwd: string
 beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), 'dpr-adapters-'))
   process.env.DSH_HOME = home
-  cwd = 'C:\\Work\\Demo'
+  // 规则库随工作区走：<cwd>\Rules。用一次性 tmp 目录保证测试间隔离。
+  cwd = home
 })
 
 afterEach(async () => {

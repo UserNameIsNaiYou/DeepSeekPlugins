@@ -7,6 +7,7 @@ import { join } from 'node:path'
 
 import { installConsole } from '../lib/web/server.js'
 import { listRules } from '../lib/core/store.js'
+import { apply } from '../lib/index.js'
 
 const ORIGINAL_HOME = process.env.DSH_HOME
 let home: string
@@ -43,7 +44,16 @@ function setup() {
   assert.ok(route !== undefined, '应注册 /project-rules 路由')
   assert.equal(route!.kind, 'prefix')
   assert.equal(route!.path, '/project-rules')
-  return { call: (path: string, init?: RequestInit) => route!.resource(new Request(`http://127.0.0.1:57869${path}`, init)) }
+  // 规则随工作区走：所有 API 请求带上当前 tmp 工作区的 cwd。
+  return {
+    call: (path: string, init?: RequestInit) => {
+      const url = new URL(`http://127.0.0.1:57869${path}`)
+      if (url.pathname.startsWith('/project-rules/api/') && !url.searchParams.has('cwd')) {
+        url.searchParams.set('cwd', home)
+      }
+      return route!.resource(new Request(url, init))
+    },
+  }
 }
 
 async function grabToken(call: (path: string, init?: RequestInit) => Promise<Response>): Promise<string> {
@@ -175,6 +185,66 @@ test('无 webServer 的 profile：静默缺席且不抛错', async () => {
   dispose()
 })
 
+test('apply 用 inject 等 webServer 就绪后才注册路由（修复 /open 404）', async () => {
+  process.env.DSH_HOME = home
+
+  // 记录 inject 声明与回调；模拟宿主：webServer 一开始不存在，稍后才出现。
+  let injectedDeps: readonly string[] | undefined
+  let injectedCallback: ((child: never) => void | (() => void)) | undefined
+  let webServerReady = false
+  const ctx = {
+    // effect 只收集 disposer、不执行 setup：隔离写守卫/工具/快照的全局副作用。
+    effect(_setup: () => void | (() => void)) { return () => undefined },
+    inject(deps: readonly string[], callback: (child: never) => void | (() => void)) {
+      injectedDeps = deps
+      injectedCallback = callback
+      return () => undefined
+    },
+    get(name: string) {
+      if (name !== 'webServer' || !webServerReady) return undefined
+      return {
+        register(r: { kind: string; path: string; resource: (request: Request) => Promise<Response> }) {
+          route = r
+          return () => undefined
+        },
+        getOrigin: () => 'http://127.0.0.1:63474',
+      }
+    },
+  } as never
+
+  apply(ctx, {})
+  assert.deepEqual(injectedDeps, ['webServer'], '必须用 inject 声明 webServer 依赖')
+  assert.equal(typeof injectedCallback, 'function')
+  assert.equal(route, undefined, 'webServer 未就绪时 apply 不应注册任何路由')
+
+  // 模拟服务就绪：宿主激活子 fiber，回调拿到能 get 到 webServer 的 ctx。
+  webServerReady = true
+  injectedCallback!(ctx)
+  const registered = route as unknown as { resource: (request: Request) => Promise<Response> } | undefined
+  assert.ok(registered !== undefined, 'webServer 就绪后应注册 /project-rules 路由')
+
+  const probe = await registered.resource(new Request('http://127.0.0.1:63474/project-rules/open?probe=1'))
+  assert.equal(probe.status, 200)
+  const payload = await probe.json() as { token: string }
+  assert.match(payload.token, /^[0-9a-f]{32}$/)
+  token = payload.token
+})
+
+test('无 webServer 时 apply 不抛错、不注册路由', async () => {
+  process.env.DSH_HOME = home
+  const ctx = {
+    effect(_setup: () => void | (() => void)) { return () => undefined },
+    inject(_callback: (child: never) => void) {
+      // 宿主在依赖缺失时不激活子 fiber：回调永不执行。
+      return () => undefined
+    },
+    get() { return undefined },
+  } as never
+
+  assert.doesNotThrow(() => apply(ctx, {}))
+  assert.equal(route, undefined)
+})
+
 test('落盘的规则文件与列表一致（管理台直落盘）', async () => {
   const { call } = setup()
   const t = await grabToken(call)
@@ -183,11 +253,7 @@ test('落盘的规则文件与列表一致（管理台直落盘）', async () =>
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ tag: '中.文', title: 'T', positive: ['p'] }),
   })
-  const keys = await import('../lib/core/paths.js')
-  const root = join(home, 'project-rules')
-  const dirs = await keys.listWorkspaceKeys(root)
-  assert.equal(dirs.length, 1)
-  const rules = await listRules(join(root, dirs[0]!, 'rules'))
+  const rules = await listRules(join(home, 'Rules', 'rules'))
   assert.equal(rules.rules.length, 1)
   assert.equal(rules.rules[0]!.tag, '中.文')
 })

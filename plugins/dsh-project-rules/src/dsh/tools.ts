@@ -7,7 +7,6 @@
  * @module
  */
 
-import { join } from 'node:path'
 
 import type {
   ContentBlock,
@@ -24,7 +23,7 @@ import {
 } from './helpers.js'
 import type { ExtractMachine } from './extract.js'
 import { renderReadonlyHistory } from './extract.js'
-import { dshHome, ensureWorkspace, resolveWorkspace, type WorkspacePaths } from '../core/paths.js'
+import { ensureWorkspace, resolveWorkspace, type WorkspacePaths } from '../core/paths.js'
 import {
   appendMerge,
   buildRule,
@@ -84,9 +83,7 @@ function textTool(options: {
 export function installTools(
   ctx: DshContext,
   machine: ExtractMachine,
-  opts: { projectRulesRoot?: string } = {},
 ): () => void {
-  const projectRulesRoot = opts.projectRulesRoot ?? join(dshHome(), 'project-rules')
   const disposers: (() => void)[] = []
 
   /** 解析当前会话的工作区路径。 */
@@ -372,7 +369,6 @@ export function installTools(
     },
   })))
 
-  void projectRulesRoot
   return () => { for (const dispose of disposers) dispose() }
 }
 

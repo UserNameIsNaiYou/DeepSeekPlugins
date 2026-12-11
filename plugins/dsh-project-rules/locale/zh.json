@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "项目规范规则库",
-    "description": "把项目规范沉淀为纯本地的 Markdown 规则库：新对话首步注入 tag 树快照（保 Prompt Cache），模型按需调 query_rules 取全文并按检查清单落实；双口令提炼流程把对话经验落成规则（追加式合并、软删可恢复）；双层写守卫拦截对规则库目录的直接写入；JSONL 命中统计供管理台热力展示。",
+    "description": "把项目规范沉淀为工作区内 Rules/ 目录下的 Markdown 规则库：新对话首步注入 tag 树快照（保 Prompt Cache），模型按需调 query_rules 取全文并按检查清单落实；双口令提炼流程把对话经验落成规则（追加式合并、软删可恢复）；双层写守卫拦截对规则库目录的直接写入；JSONL 命中统计供管理台热力展示。",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -9,11 +9,9 @@
  * @module
  */
 
-import { join } from 'node:path'
-
 import type { DshContext, PreStepDecision, PreStepPayload, UserMessage } from './dsh-contracts.js'
 import { RULES_SOURCE_KIND, createUserTextMessage } from './helpers.js'
-import { dshHome, ensureWorkspace, resolveWorkspace } from '../core/paths.js'
+import { ensureWorkspace, resolveWorkspace } from '../core/paths.js'
 import { listRules } from '../core/store.js'
 import { renderSnapshotText } from '../core/tagtree.js'
 import type { ExtractMachine } from './extract.js'
@@ -25,10 +23,7 @@ const SNAPSHOT_FORM = 'instructions'
 export function installSnapshotInjection(
   ctx: DshContext,
   machine: ExtractMachine,
-  opts: { projectRulesRoot?: string } = {},
 ): () => void {
-  const projectRulesRoot = opts.projectRulesRoot ?? join(dshHome(), 'project-rules')
-
   const dispose = ctx.on('agent/pre-step', async (
     payload: PreStepPayload,
     next: () => Promise<PreStepDecision>,
@@ -71,7 +66,6 @@ export function installSnapshotInjection(
     return { ...decision, messages: entered }
   })
 
-  void projectRulesRoot
   return dispose
 }
 

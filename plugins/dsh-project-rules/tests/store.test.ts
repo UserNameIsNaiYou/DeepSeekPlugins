@@ -27,8 +27,8 @@ const NOW = new Date('2026-12-10T12:00:00.000Z')
 const LATER = new Date('2026-12-11T08:30:00.000Z')
 
 async function makeStore(): Promise<{ storeDir: string; trashDir: string }> {
-  const home = await makeTmpDir()
-  const paths = resolveWorkspace('C:\\Work\\Demo', home)
+  const cwd = await makeTmpDir()
+  const paths = resolveWorkspace(cwd)
   return { storeDir: paths.storeDir, trashDir: paths.trashDir }
 }
 

@@ -230,6 +230,12 @@ export type IndexInjection = {
  */
 export interface DshContext {
     effect(setup: () => void | (() => void), label?: string): () => void;
+    /**
+     * 注入式子 fiber：deps 中的服务全部 ACTIVE 后才执行 callback；
+     * 任一服务缺失则子 fiber 静默不激活（不会抛错、也不会空跑）。
+     * 用于把可选服务的安装推迟到服务就绪，避开 apply 时的同步竞态。
+     */
+    inject(deps: readonly string[], callback: (ctx: DshContext) => void | (() => void)): unknown;
     /** 可选服务查询（不存在返回 undefined；agent-instructions 同款用法）。 */
     get<T = unknown>(name: string): T | undefined;
     on(event: 'agent/pre-step', listener: (payload: PreStepPayload, next: () => Promise<PreStepDecision>) => Promise<PreStepDecision>): () => void;

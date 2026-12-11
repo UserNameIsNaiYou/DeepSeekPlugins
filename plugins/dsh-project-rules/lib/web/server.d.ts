@@ -6,7 +6,7 @@
  * 路由：
  * - `GET /project-rules/open`    → 302 到带 token 的管理台（设置页按钮入口）
  * - `GET /project-rules/console` → 管理台单页
- * - `GET /project-rules/api/state` → 规则 + 命中统计 + 回收站 + 工作区 + 顺序
+ * - `GET /project-rules/api/state` → 规则 + 命中统计 + 回收站 + 当前工作区 + 顺序
  * - `GET /project-rules/api/*`   → 增/改/删/恢复/排序（写操作也走 GET，见下）
  *
  * 注意：webServer 的资源路由只接受 GET/HEAD，其它方法一律 405，请求体也不会被读。

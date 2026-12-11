@@ -130,11 +130,10 @@ ctx.on('agent/pre-step', async ({ agent, messages, turn, step, signal }, next) =
    剥离跑测试），`tsc -p tsconfig.json` 产出 `lib/index.js` 供 Loader import（纯 JS，
    与官方模板一致，加载确定性最高）。测试 `node --test tests/`。
 3. **存储布局**（`paths.ts`）：
-   `<DSH_HOME>\project-rules\<工作区标识>\{ rules\, .trash\, telemetry\hits.jsonl,
-   workspace.json }`；`<工作区标识>` = cwd 规范化小写后的 sha1 前 12 位十六进制；
-   rules\ 内 **tag 点号树即文件夹层级**（中文合法），一条规则一个 `<id>.md`
-   （id = `r-` + 8 位随机十六进制），frontmatter 自描述。写守卫的拦截范围 =
-   整个 `<DSH_HOME>\project-rules\`。
+   `<工作区 cwd>\Rules\{ rules\, .trash\, telemetry\hits.jsonl, workspace.json }`；
+   规则随工程走，切工作区自动切库。rules\ 内 **tag 点号树即文件夹层级**（中文合法），
+   一条规则一个 `<id>.md`（id = `r-` + 8 位随机十六进制），frontmatter 自描述。
+   写守卫按每个会话 cwd 动态派生 `<cwd>\Rules\` 作为拦截范围。
 4. **命中口径**：仅 `query_rules` 返回的规则计数（同次调用同 id 只 +1）；
    提炼状态激活期间的查询不计。
 
@@ -148,9 +147,9 @@ ctx.on('agent/pre-step', async ({ agent, messages, turn, step, signal }, next) =
 | 4 首步快照 + query 闭环 | ✅ | subagent 探针实测：`<project-rules>` 正文出现在**用户消息**中，五个工具全部可见 |
 | 5 提炼状态机 + add/update/remove | ✅ | 双口令、零写盘、追加式合并、软删恢复均有集成测试 |
 | 6 管理台 + 设置页入口 | ✅（代码）/ ⏳（live 验证待重启） | 路由挂在 webServer；7 个 API 测试含 token 校验 |
-| 7 端到端验收 | ⏳ | 待用户重启 DSH 后抽验 |
+| 7 存储改为工作区内 Rules | ✅ | 路径内核/管理台按 cwd 解析/写守卫动态根，全量测试通过 |
 
-测试规模：51 个，全绿（`node --test --test-isolation=none --test-concurrency=1`）。
+测试规模：43 个，全绿（`node --test --test-isolation=none --test-concurrency=1`）。
 
 ## 与原方案的两处设计偏离（工程判断，已记录）
 

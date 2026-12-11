@@ -6,10 +6,9 @@
  * （管理台走本地 HTTP，不经这些工具，故不受限）。
  * @module
  */
-import { join } from 'node:path';
 import { optionalBoolean, optionalString, optionalStringArray, requireString, } from './helpers.js';
 import { renderReadonlyHistory } from './extract.js';
-import { dshHome, ensureWorkspace, resolveWorkspace } from '../core/paths.js';
+import { ensureWorkspace, resolveWorkspace } from '../core/paths.js';
 import { appendMerge, buildRule, listRules, loadRuleById, renameTag, restoreRule, saveRule, softDelete, } from '../core/store.js';
 import { renderRuleMarkdown } from '../core/render.js';
 import { recordHits } from '../core/telemetry.js';
@@ -38,8 +37,7 @@ function textTool(options) {
     };
 }
 /** 安装五个工具。返回卸载函数。 */
-export function installTools(ctx, machine, opts = {}) {
-    const projectRulesRoot = opts.projectRulesRoot ?? join(dshHome(), 'project-rules');
+export function installTools(ctx, machine) {
     const disposers = [];
     /** 解析当前会话的工作区路径。 */
     const workspaceOf = async (exec) => {
@@ -324,7 +322,6 @@ export function installTools(ctx, machine, opts = {}) {
             return { text: `已软删 ${id} → .trash/${trashed.replaceAll('\\', '/')}（可在管理台回收站恢复）。` };
         },
     })));
-    void projectRulesRoot;
     return () => { for (const dispose of disposers)
         dispose(); };
 }

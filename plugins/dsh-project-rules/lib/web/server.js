@@ -6,7 +6,7 @@
  * 路由：
  * - `GET /project-rules/open`    → 302 到带 token 的管理台（设置页按钮入口）
  * - `GET /project-rules/console` → 管理台单页
- * - `GET /project-rules/api/state` → 规则 + 命中统计 + 回收站 + 工作区 + 顺序
+ * - `GET /project-rules/api/state` → 规则 + 命中统计 + 回收站 + 当前工作区 + 顺序
  * - `GET /project-rules/api/*`   → 增/改/删/恢复/排序（写操作也走 GET，见下）
  *
  * 注意：webServer 的资源路由只接受 GET/HEAD，其它方法一律 405，请求体也不会被读。
@@ -16,8 +16,8 @@
 import { randomBytes } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { dshHome, ensureWorkspace, listWorkspaceKeys, readWorkspaceMetaFile, resolveWorkspace, } from '../core/paths.js';
-import { appendMerge, buildRule, deleteRulePermanently, listRules, listTrash, loadRuleById, renameTag, saveRule, } from '../core/store.js';
+import { ensureWorkspace, resolveWorkspace, } from '../core/paths.js';
+import { appendMerge, buildRule, listRules, listTrash, loadRuleById, renameTag, restoreRule, saveRule, softDelete, } from '../core/store.js';
 import { readHitSummary } from '../core/telemetry.js';
 import { normalizeTag, validateRuleAdditions, validateRuleInput } from '../core/types.js';
 import { renderConsoleHtml } from './console.js';
@@ -103,24 +103,22 @@ async function handleApi(ctx, request, action, url) {
         status,
         headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
     });
-    // 工作区选择：优先 ?cwd=<当前会话工作目录>（侧栏标签页用），其次 ?workspace=<桶 key>
-    const workspaceKey = url.searchParams.get('workspace');
+    // 工作区：一律取 ?cwd=<当前会话工作目录>（侧栏标签页/manage 入口都会带）。
+    // 规则随工程走，打开哪个工作区就读写它的 Rules/，不再有跨工作区列表。
     const cwdParam = url.searchParams.get('cwd');
-    const paths = await resolveConsoleWorkspace(workspaceKey, cwdParam);
+    const paths = await resolveConsoleWorkspace(cwdParam);
     if (paths === undefined)
-        return json({ error: '尚未创建工作区规则库' }, 404);
+        return json({ error: '尚未取到工作区目录' }, 404);
     await ensureWorkspace(paths);
     if (action === 'state' && request.method === 'GET') {
-        const [{ rules, errors }, trash, stats, workspaces, order] = await Promise.all([
+        const [{ rules, errors }, trash, stats, order] = await Promise.all([
             listRules(paths.storeDir),
             listTrash(paths.trashDir),
             readHitSummary(paths.telemetryFile),
-            listAllWorkspaces(paths.projectRulesRoot),
             readOrder(paths.workspaceDir),
         ]);
         return json({
             workspace: { key: paths.workspaceKey, cwd: paths.cwd },
-            workspaces,
             order,
             rules,
             parseErrors: errors,
@@ -195,11 +193,21 @@ async function handleApi(ctx, request, action, url) {
         return json({ ok: true, rule: merged });
     }
     if (action === 'delete') {
+        // 管理台按钮写的是「软删到回收站」：移入 .trash，可在回收站恢复。
         const id = String(body.id ?? '');
-        const tag = await deleteRulePermanently(paths, id);
-        if (tag === undefined)
+        const relativePath = await softDelete(paths, id, new Date());
+        if (relativePath === undefined)
             return json({ error: `未找到规则 ${id}` }, 404);
-        return json({ ok: true, tag });
+        return json({ ok: true, relativePath });
+    }
+    if (action === 'restore') {
+        const id = String(body.id ?? '');
+        const result = await restoreRule(paths, id, new Date());
+        if (result.status === 'missing')
+            return json({ error: `回收站中未找到规则 ${id}` }, 404);
+        if (result.status === 'conflict')
+            return json({ error: `原位已存在同名规则，无法恢复 ${id}` }, 409);
+        return json({ ok: true, rule: result.rule });
     }
     return json({ error: `未知操作 ${action}` }, 404);
 }
@@ -276,50 +284,11 @@ function stringArray(value) {
     return value.filter((item) => typeof item === 'string');
 }
 /**
- * 解析管理台要操作的工作区。
- * @param workspaceKey - 已存在的桶 key（管理台的工作区下拉）。
- * @param cwd - 当前会话的工作目录；给出时优先按它解析（侧栏标签页按对话自动切库）。
- * @returns 该工作区路径；未给出且库为空时回退到进程 cwd。
+ * 解析管理台要操作的工作区：规则随工程走，一律由会话 cwd 派生 `<cwd>\Rules`。
+ * @param cwd - 当前会话工作目录；未给出时回退到进程 cwd。
  */
-async function resolveConsoleWorkspace(workspaceKey, cwd = null) {
-    const home = dshHome();
-    const root = join(home, 'project-rules');
-    if (cwd !== null && cwd.trim().length > 0) {
-        return resolveWorkspace(cwd.trim(), home);
-    }
-    if (workspaceKey !== null && workspaceKey.length > 0) {
-        const keys = await listWorkspaceKeys(root);
-        if (!keys.includes(workspaceKey))
-            return undefined;
-        const meta = await readWorkspaceMetaFile(join(root, workspaceKey, 'workspace.json'));
-        return resolveWorkspace(meta?.cwd ?? process.cwd(), home);
-    }
-    // 未指定：优先「有规则且最近创建」的工作区，否则最近创建的工作区，否则进程 cwd
-    const all = await listAllWorkspaces(root);
-    if (all.length === 0)
-        return resolveWorkspace(process.cwd(), home);
-    const withRules = all.filter(item => item.ruleCount > 0);
-    const pool = withRules.length > 0 ? withRules : all;
-    pool.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
-    const chosen = pool[0];
-    if (chosen === undefined)
-        return resolveWorkspace(process.cwd(), home);
-    return resolveWorkspace(chosen.cwd, home);
-}
-/** 列出全部工作区（含 cwd 展示名、创建时间、规则数）。 */
-async function listAllWorkspaces(projectRulesRoot) {
-    const keys = await listWorkspaceKeys(projectRulesRoot);
-    const result = [];
-    for (const key of keys) {
-        const meta = await readWorkspaceMetaFile(join(projectRulesRoot, key, 'workspace.json'));
-        let ruleCount = 0;
-        try {
-            ruleCount = (await listRules(join(projectRulesRoot, key, 'rules'))).rules.length;
-        }
-        catch {
-            ruleCount = 0;
-        }
-        result.push({ key, cwd: meta?.cwd ?? '(未知工作区)', createdAt: meta?.createdAt ?? '', ruleCount });
-    }
-    return result;
+function resolveConsoleWorkspace(cwd) {
+    if (cwd !== null && cwd.trim().length > 0)
+        return resolveWorkspace(cwd.trim());
+    return resolveWorkspace(process.cwd());
 }

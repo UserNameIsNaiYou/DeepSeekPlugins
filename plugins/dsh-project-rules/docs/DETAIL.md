@@ -47,14 +47,14 @@
 ## 存储在哪
 
 ```
-<DSH_HOME>\project-rules\<工作区标识>\
+<工作区 cwd>\Rules\
 ├── rules\<tag 层级>\<id>.md    ← 一条规则一个文件，tag 点号树即文件夹层级（支持中文）
 ├── .trash\                     ← 软删，保留原相对路径
 ├── telemetry\hits.jsonl        ← 命中记录
-└── workspace.json              ← 工作区哈希 ↔ cwd 对应关系
+└── workspace.json              ← 本工作区首次创建时间
 ```
 
-按工作区隔离，切项目自动切库、不串库。规则是标准 Markdown + frontmatter，用任何编辑器都能直接看、直接改，也可以放进 git 同步。
+规则随工程走：打开哪个工作区就读写它根目录下的 `Rules/`，切项目自动切库、不串库。规则是标准 Markdown + frontmatter，用任何编辑器都能直接看、直接改，也可以放进 git 同步。
 
 ## 文件格式
 

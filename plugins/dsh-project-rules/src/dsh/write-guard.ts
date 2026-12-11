@@ -1,14 +1,15 @@
 /**
- * 双层写守卫：拦截对规则库目录（`<DSH_HOME>\project-rules\`）的直接写入。
+ * 双层写守卫：拦截对规则库目录（`<会话 cwd>\Rules\`）的直接写入。
  *
  * - 第一层 `ctx.tools.guard()`：同步、与注册顺序无关、覆盖**每一次**工具派发。
  *   对 write/edit/apply_patch 做字符串级路径越界判定；对 shell 类工具
- *   （bash/pwsh/run_code）做"命令文本含规则库路径 + 写入指示词"启发式
+ *   （bash/pwsh/run_code）做"命令文本含该工作区 Rules 路径 + 写入指示词"启发式
  *   （宁漏勿误伤：读取类命令放行）。
  * - 第二层 `ctx.on('tools/pre-execute')`：可 async，对 write/edit/apply_patch
  *   用 `ctx.fs.resolve` + `ctx.fs.contains` 精确判定（防相对路径与别名）。
  *   不拥有决策时一律 `return await next()`。
  *
+ * 规则随工作区走，根目录按每个 agent 的 cwd 动态派生，故不是单个固定路径。
  * 插件自身经 node:fs 直写（store 内核）、管理台 HTTP 服务、以及一切不经
  * 工具派发的写均不经过本守卫（设计如此）。终端里直写是 OS 层行为，接受边界。
  * @module
@@ -23,7 +24,7 @@ import type {
   ToolGuardDenial,
 } from './dsh-contracts.js'
 import { collectPathArgs, collectStrings } from './helpers.js'
-import { isInsideRulesRoot } from '../core/paths.js'
+import { isInsideRulesRoot, RULES_DIR_NAME, resolveWorkspace } from '../core/paths.js'
 
 /** 直接改文件的工具名（apply_patch 为跨 harness 防御性保留）。 */
 const MUTATING_TOOLS = new Set(['write', 'edit', 'apply_patch'])
@@ -47,7 +48,7 @@ function denialReason(detail: string): string {
 }
 
 /** 安装双层写守卫。返回卸载函数（由调用方放进 ctx.effect）。 */
-export function installWriteGuard(ctx: DshContext, projectRulesRoot: string): () => void {
+export function installWriteGuard(ctx: DshContext): () => void {
   // 相对路径判定需要的会话 cwd 缓存（agent/created 与 pre-execute 处回填）
   const cwdOfAgent = new WeakMap<object, string>()
   const disposers: (() => void)[] = []
@@ -58,24 +59,33 @@ export function installWriteGuard(ctx: DshContext, projectRulesRoot: string): ()
       .catch(() => undefined)
   }))
 
+  // 工作区的规则库根 = <cwd>\Rules（随工程走，故按 agent cwd 动态派生）。
+  const rootOf = (cwd: string | undefined): string | undefined =>
+    cwd === undefined || cwd.trim().length === 0 ? undefined : resolveWorkspace(cwd).workspaceDir
+
   // ── 第一层：同步守卫（顺序无关，任何后续监听都无法翻回允许） ──
-  const rootLower = projectRulesRoot.toLowerCase()
-  const rootForward = projectRulesRoot.replaceAll('\\', '/').toLowerCase()
   disposers.push(ctx.tools.guard((exec: Readonly<ToolExecution>): string | ToolGuardDenial | undefined => {
+    const cwd = exec.agent === undefined ? undefined : cwdOfAgent.get(exec.agent)
+    const root = rootOf(cwd)
     if (MUTATING_TOOLS.has(exec.name)) {
-      const cwd = exec.agent === undefined ? undefined : cwdOfAgent.get(exec.agent)
+      if (root === undefined) return undefined
       for (const candidate of collectPathArgs(exec.arguments)) {
-        if (isInsideRulesRoot(candidate, { root: projectRulesRoot, cwd })) {
+        if (isInsideRulesRoot(candidate, { root, cwd })) {
           return { reason: denialReason(`write/edit 目标 ${candidate}`) }
         }
       }
       return undefined
     }
     if (SHELL_TOOLS.has(exec.name)) {
+      // 命令/代码字符串里路径常被转义（如 JSON 中的双反斜杠），归一后匹配。
+      // 有 cwd 时只认该工作区的 Rules 绝对路径；无 cwd 时退化为末段 `Rules` 的
+      // 相对写法（如 `Rules\xxx`），宁漏勿误伤。
       for (const text of collectStrings(exec.arguments)) {
-        // 命令/代码字符串里路径常被转义（如 JSON 中的双反斜杠），归一后再匹配。
         const lower = text.replaceAll('\\\\', '\\').toLowerCase()
-        if (!lower.includes(rootLower) && !lower.includes(rootForward)) continue
+        const hit = root !== undefined
+          ? (lower.includes(root.toLowerCase()) || lower.includes(root.replaceAll('\\', '/').toLowerCase()))
+          : new RegExp(`(^|[\\\\/])${RULES_DIR_NAME.toLowerCase()}[\\\\/]`, 'i').test(lower)
+        if (!hit) continue
         if (WRITE_INDICATORS.some(indicator => lower.includes(indicator))) {
           return { reason: denialReason('命令试图写入规则库路径') }
         }
@@ -86,24 +96,26 @@ export function installWriteGuard(ctx: DshContext, projectRulesRoot: string): ()
   }))
 
   // ── 第二层：精确路径判定（可 async；fs 缺失则静默跳过） ──
-  let rootTarget: FsTarget | undefined
-  let rootTargetResolved = false
+  const rootTargets = new Map<string, FsTarget>()
   disposers.push(ctx.on('tools/pre-execute', async (exec: ToolExecution, next: () => Promise<PreToolDecision>): Promise<PreToolDecision> => {
     const fs = ctx.get<FileSystem | undefined>('fs')
     if (fs === undefined || exec.agent === undefined || !MUTATING_TOOLS.has(exec.name)) {
       return await next()
     }
     try {
-      if (!rootTargetResolved) {
-        rootTarget = await fs.resolve(projectRulesRoot)
-        rootTargetResolved = true
-      }
       const cwd = await ctx.workingDirectory.ensure(exec.agent, exec.signal)
       cwdOfAgent.set(exec.agent, cwd)
+      const root = rootOf(cwd)
+      if (root === undefined) return await next()
+      let rootTarget = rootTargets.get(cwd)
+      if (rootTarget === undefined) {
+        rootTarget = await fs.resolve(root)
+        rootTargets.set(cwd, rootTarget)
+      }
       for (const candidate of collectPathArgs(exec.arguments)) {
         if (!looksPathLike(candidate)) continue
         const target = await fs.resolve(candidate, { cwd })
-        if (rootTarget !== undefined && fs.contains(rootTarget, target)) {
+        if (fs.contains(rootTarget, target)) {
           return { kind: 'deny', reason: denialReason(`目标 ${candidate}`) }
         }
       }

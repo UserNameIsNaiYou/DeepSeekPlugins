@@ -2,7 +2,7 @@
  * dsh-project-rules 插件入口（Host 半边）。
  *
  * 组装：core 纯内核（零依赖）/ dsh 薄适配层（写守卫、首步快照注入、
- * 双口令提炼状态机、五工具）/ 本地管理台服务（阶段 6）。
+ * 双口令提炼状态机、五工具）/ 本地管理台服务。
  * @module @local/dsh-project-rules
  */
 import type { DshContext } from './dsh/dsh-contracts.js';

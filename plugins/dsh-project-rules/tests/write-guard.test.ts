@@ -14,7 +14,7 @@ interface ExecSpec {
 
 async function makeHarness() {
   const home = await makeTmpDir('dpr-guard-')
-  const root = `${home}\\project-rules`
+  const root = `${home}\\Rules`
   const cwd = home
   const guards: Array<(exec: { name: string; arguments: unknown; agent?: object }) => unknown> = []
   const preExecuteListeners: Array<(exec: { name: string; arguments: unknown; agent?: object }, next: () => Promise<unknown>) => Promise<unknown>> = []
@@ -38,7 +38,7 @@ async function makeHarness() {
     tools: { guard: (guard: (exec: { name: string; arguments: unknown; agent?: object }) => unknown) => { guards.push(guard); return () => undefined } },
     workingDirectory: { ensure: async () => cwd },
   }
-  installWriteGuard(ctx as never, root)
+  installWriteGuard(ctx as never)
   const agent = { session: { id: 's1' } }
   // 触发 agent/created 回填 cwd 缓存
   for (const listener of createdListeners) listener({ agent })
@@ -82,7 +82,7 @@ test('第一层：read 等非改写工具指向规则库 → 放行（只拦修�
 
 test('第一层：相对路径按会话 cwd 解析（agent/created 已回填）', async () => {
   const { runGuard } = await makeHarness()
-  const denied = runGuard({ name: 'write', arguments: { file_path: 'project-rules\\x\\r-aaaaaaaa.md' } })
+  const denied = runGuard({ name: 'write', arguments: { file_path: 'Rules\\x\\r-aaaaaaaa.md' } })
   assert.ok(denied !== undefined)
   // 向上回溯出根 → 放行
   assert.equal(runGuard({ name: 'write', arguments: { file_path: '..\\outside.md' } }), undefined)

@@ -13,8 +13,8 @@ const T1 = new Date('2026-12-10T10:00:00.000Z')
 const T2 = new Date('2026-12-10T11:00:00.000Z')
 
 test('闭环：快照可见 → 命中记账 → 合并追加 → 软删恢复', async () => {
-  const home = await makeTmpDir()
-  const paths = resolveWorkspace('C:\\Work\\Shop', home)
+  const cwd = await makeTmpDir()
+  const paths = resolveWorkspace(cwd)
   await ensureWorkspace(paths)
 
   const a = buildRule({ tag: '接口.错误处理', title: '接口错误统一走 errorHandler', checklist: ['禁止裸 try/catch'] }, T0)
