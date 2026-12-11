@@ -1,0 +1,5 @@
+# dsh-project-rules bundle patch: mounts the Host plugin row for this profile.
+- insert:
+    - id: project-rules
+      name: '@local/dsh-project-rules'
+      config: {}

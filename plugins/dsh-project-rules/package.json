@@ -1,0 +1,41 @@
+{
+  "name": "@local/dsh-project-rules",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DSH 项目规范规则库：首步 user 快照注入、五个插件工具、双层写守卫、追加式合并、.trash 软删恢复、JSONL 命中统计、本地树形管理台。",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib",
+    "client",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "docs",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-sidebar-right"]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json && tsc -p tsconfig.test.json --noEmit",
+    "test": "tsc -p tsconfig.json && tsc -p tsconfig.test.json --noEmit && node --test --test-isolation=none --test-concurrency=1 \"tests/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "typescript": "^5.9.3"
+  }
+}

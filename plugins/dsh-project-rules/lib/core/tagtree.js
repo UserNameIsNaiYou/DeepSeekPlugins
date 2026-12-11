@@ -1,0 +1,87 @@
+/**
+ * tag 点号树的构建与快照渲染（纯函数，零 IO）。
+ *
+ * 快照 = 会话第 1 步注入的 user 消息正文：整棵 tag 树，每条一行
+ * 「缩进 tag 段 — 标题 [id]」（标题即一句话说明）。
+ * @module
+ */
+/** 构建整棵 tag 树。 */
+export function buildTagTree(rules) {
+    const root = { segment: '', children: new Map(), rules: [] };
+    for (const rule of rules) {
+        const segments = rule.tag.split('.');
+        let node = root;
+        for (const segment of segments) {
+            let child = node.children.get(segment);
+            if (child === undefined) {
+                child = { segment, children: new Map(), rules: [] };
+                node.children.set(segment, child);
+            }
+            node = child;
+        }
+        node.rules.push(rule);
+    }
+    return freeze(root);
+}
+function freeze(node) {
+    const children = [...node.children.entries()]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([, child]) => freeze(child));
+    const rules = [...node.rules].sort((a, b) => {
+        if (a.tag !== b.tag)
+            return a.tag < b.tag ? -1 : 1;
+        if (a.createdAt !== b.createdAt)
+            return a.createdAt < b.createdAt ? -1 : 1;
+        return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+    return { segment: node.segment, children, rules };
+}
+/** 快照头部的使用指引（模型可见，低噪）。 */
+const SNAPSHOT_GUIDE = [
+    '当前工作区的项目规范规则库如下（每条一行：tag 路径 — 标题 [id]）。',
+    '使用方式：',
+    '- 与当前任务可能相关时，调用 query_rules（传 tags 或关键词）取相关规则全文，按检查清单落实；',
+    '- 清单全部落实则不必提及规则；有遗漏才提醒用户；拿不准某条是否适用时先问用户；',
+    '- 规则的新增/修改只对新开对话生效，本对话内不会变化。',
+].join('\n');
+/**
+ * 渲染首步快照正文（模型可见的完整文本）。
+ * @param rules - 全量规则。
+ * @returns `<project-rules>…</project-rules>` 文本块；空库时返回说明块。
+ */
+export function renderSnapshotText(rules) {
+    if (rules.length === 0) {
+        return '<project-rules>\n当前工作区暂无项目规范规则。\n</project-rules>';
+    }
+    const tree = buildTagTree(rules);
+    const lines = [];
+    renderNode(tree, 0, lines);
+    return `<project-rules>\n${SNAPSHOT_GUIDE}\n共 ${rules.length} 条：\n${lines.join('\n')}\n</project-rules>`;
+}
+function renderNode(node, depth, lines) {
+    for (const child of node.children) {
+        const indent = '  '.repeat(depth);
+        lines.push(`${indent}- ${child.segment}`);
+        renderNode(child, depth + 1, lines);
+    }
+    for (const rule of node.rules) {
+        const indent = '  '.repeat(depth);
+        lines.push(`${indent}- ${rule.tag} — ${rule.title} [${rule.id}]`);
+    }
+}
+/**
+ * 管理台用的"树 + 命中统计"渲染数据（阶段 6 web 用；先给纯结构）。
+ * @param rules - 全量规则。
+ * @param stats - 命中统计表（id → 次数/最近时间）。
+ * @returns 每条规则一行：`tag — 标题 [id] · N 次 · 最近 X`（0 命中标 0 次）。
+ */
+export function renderConsoleLines(rules, stats, now) {
+    return rules.map(rule => {
+        const stat = stats.get(rule.id);
+        if (stat === undefined)
+            return `${rule.tag} — ${rule.title} [${rule.id}] · 0 次命中`;
+        const days = Math.max(0, Math.floor((now.getTime() - stat.lastAt) / 86_400_000));
+        const recent = days === 0 ? '今天' : `${days} 天前`;
+        return `${rule.tag} — ${rule.title} [${rule.id}] · ${stat.count} 次命中 · 最近 ${recent}`;
+    });
+}

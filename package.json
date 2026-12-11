@@ -1,0 +1,9 @@
+{
+  "name": "deepseek-plugins",
+  "private": true,
+  "version": "0.1.0",
+  "description": "DeepSeek Harness 插件集合",
+  "scripts": {
+    "build": "pnpm -r build"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Project rules library",
+    "description": "Persists project conventions as a plain-local Markdown library: injects a tag-tree snapshot on the first step of each conversation (preserving the prompt cache), serves full rule text on demand via query_rules for checklists, distills conversation experience into rules through a two-phrase confirm flow with append-only merges and recoverable soft deletion, guards the rules directory against direct writes, and records JSONL hit telemetry for the management console.",
+    "detail": "docs/DETAIL.md"
+  }
+}
