@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "项目提示词库",
+    "description": "把网上收集的好提示词存进当前工作区 Prompts/prompts.md（纯本地 Markdown，正文 + tag）：DSH 右侧栏常驻页签，粘贴即存、单击即复制，随项目进 Git，不注入 AI 上下文。"
+  }
+}

@@ -1,0 +1,5 @@
+# dsh-project-prompts bundle patch: mounts the Host plugin row for this profile.
+- insert:
+    - id: project-prompts
+      name: '@local/dsh-project-prompts'
+      config: {}

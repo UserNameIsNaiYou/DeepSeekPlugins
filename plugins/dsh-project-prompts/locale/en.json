@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Project prompt library",
+    "description": "Stores collected prompts in the workspace Prompts/prompts.md (plain local Markdown with content + tag): persistent DSH right-sidebar tab for quick paste-to-save and one-click copy, git-friendly and completely invisible to AI context."
+  }
+}
