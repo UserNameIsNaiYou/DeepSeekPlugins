@@ -5,8 +5,8 @@
  *   这个页签就补一个，于是右栏一打开就是「开始 + 项目规范」。
  * - 内容跟会话走：正文读 `useSessions` 给出的 cwd，换对话即换库。
  * - 版面：列表 / 详情 / 编辑三态整块替换，避免展开时把列表顶跑。
- *
- * 主题只用 DSH 真实存在的 alias token，不自造浅色兜底（否则深色主题下会白底白字）。
+ * - 视觉：Apple HIG / iOS 原生风格——毛玻璃置顶栏、分组卡片、宽留白、柔阴影；
+ *   颜色只取 DSH 真实存在的 alias / static token，深浅色在 `.dpr-root` 上分别调参。
  */
 window.__ModuleLoader__.load({
   id: '@local/dsh-project-rules',
@@ -18,6 +18,7 @@ window.__ModuleLoader__.load({
     const KIND = 'project-rules';
     const ID = '@local/dsh-project-rules';
     const API = '/project-rules/api';
+    const STYLE_ID = 'dsh-project-rules-ui';
 
     let tokenCache = null;
 
@@ -104,116 +105,626 @@ window.__ModuleLoader__.load({
 
     const EMPTY_DRAFT = { tag: '', title: '', scenario: '', positive: '', negative: '', checklist: '' };
 
-    const s = {
-      root: {
-        display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0,
-        fontSize: '13px', color: 'var(--dsw-alias-label-primary)', background: 'transparent',
-      },
-      bar: {
-        display: 'flex', alignItems: 'center', gap: '8px',
-        padding: '10px 12px 8px',
-      },
-      barText: { display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0, flex: 1 },
-      titleLine: { display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 },
-      title: { fontSize: '13px', fontWeight: 600, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-      titleCount: { flexShrink: 0, fontSize: '11px', color: 'var(--dsw-alias-label-caption)', lineHeight: 1.2 },
-      meta: {
-        display: 'flex', alignItems: 'center', gap: '10px',
-        fontSize: '11px', color: 'var(--dsw-alias-label-caption)', lineHeight: 1.2,
-      },
-      iconBtn: {
-        width: '24px', height: '24px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        border: 'none', borderRadius: 'var(--dsw-radius-sm, 6px)', background: 'transparent',
-        color: 'var(--dsw-alias-label-secondary)', cursor: 'pointer', fontSize: '13px', padding: 0,
-      },
-      addBtn: {
-        display: 'inline-flex', alignItems: 'center', gap: '4px',
-        height: '24px', padding: '0 10px', borderRadius: '999px', border: 'none',
-        background: 'var(--dsw-alias-state-business-primary)', color: 'var(--dsw-alias-label-primary-inverted)',
-        cursor: 'pointer', font: 'inherit', fontSize: '11px', fontWeight: 600,
-      },
-      scroll: { flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 6px 12px' },
-      groupHead: {
-        display: 'flex', alignItems: 'center', gap: '6px',
-        padding: '9px 6px 5px', cursor: 'pointer', userSelect: 'none',
-      },
-      groupName: { flex: 1, minWidth: 0, fontSize: '11px', fontWeight: 600, color: 'var(--dsw-alias-label-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-      caret: { width: '9px', flexShrink: 0, fontSize: '9px', lineHeight: 1, color: 'var(--dsw-alias-label-caption)' },
-      rule: {
-        display: 'flex', alignItems: 'center', gap: '8px', height: '34px', padding: '0 6px 0 10px',
-        borderRadius: 'var(--dsw-radius-sm, 6px)', cursor: 'pointer',
-        borderLeft: '2px solid transparent',
-      },
-      ruleHover: { background: 'var(--dsw-alias-interactive-bg-hover)' },
-      ruleTitle: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px' },
-      // 详情 / 编辑
-      detailHead: { display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px 6px' },
-      back: {
-        display: 'inline-flex', alignItems: 'center', gap: '4px', height: '24px', padding: '0 8px',
-        border: 'none', borderRadius: '999px', background: 'transparent',
-        color: 'var(--dsw-alias-label-secondary)', cursor: 'pointer', font: 'inherit', fontSize: '11px',
-      },
-      detailBody: { flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 12px 16px', display: 'grid', gap: '12px', alignContent: 'start' },
-      detailTitle: { fontSize: '14px', fontWeight: 600, lineHeight: 1.45, margin: 0 },
-      tagPill: {
-        display: 'inline-block', fontSize: '10px', padding: '2px 8px', borderRadius: '999px',
-        color: 'var(--dsw-alias-label-caption)',
-        background: 'color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent)',
-      },
-      scenario: { margin: 0, fontSize: '12px', lineHeight: 1.65, color: 'var(--dsw-alias-label-secondary)' },
-      block: { display: 'grid', gap: '4px' },
-      blockHead: {
-        display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', userSelect: 'none',
-        fontSize: '10px', fontWeight: 700, letterSpacing: '0.06em',
-        color: 'var(--dsw-alias-label-caption)', textTransform: 'uppercase',
-      },
-      item: { margin: 0, paddingLeft: '14px', position: 'relative', fontSize: '12px', lineHeight: 1.6, color: 'var(--dsw-alias-label-secondary)' },
-      dot: { position: 'absolute', left: '3px', top: '0', color: 'var(--dsw-alias-label-caption)' },
-      actions: { display: 'flex', gap: '8px', alignItems: 'center', paddingTop: '2px' },
-      btn: {
-        height: '26px', padding: '0 12px', borderRadius: '999px', cursor: 'pointer', font: 'inherit', fontSize: '11px',
-        border: '1px solid var(--dsw-alias-border-l3)', background: 'transparent', color: 'var(--dsw-alias-label-primary)',
-      },
-      btnPrimary: {
-        height: '26px', padding: '0 14px', borderRadius: '999px', cursor: 'pointer', font: 'inherit', fontSize: '11px', fontWeight: 600,
-        border: 'none', background: 'var(--dsw-alias-state-business-primary)', color: 'var(--dsw-alias-label-primary-inverted)',
-      },
-      btnDanger: {
-        height: '26px', padding: '0 12px', borderRadius: '999px', cursor: 'pointer', font: 'inherit', fontSize: '11px',
-        border: '1px solid var(--dsw-alias-border-l3)', background: 'transparent', color: 'var(--dsw-alias-label-caption)',
-      },
-      form: { display: 'grid', gap: '10px' },
-      field: { display: 'grid', gap: '3px' },
-      label: { fontSize: '10px', fontWeight: 700, letterSpacing: '0.06em', color: 'var(--dsw-alias-label-caption)', textTransform: 'uppercase' },
-      input: {
-        width: '100%', height: '28px', padding: '0 9px', boxSizing: 'border-box',
-        borderRadius: 'var(--dsw-radius-sm, 6px)', font: 'inherit', fontSize: '12px',
-        border: '1px solid var(--dsw-alias-border-l3)', background: 'transparent',
-        color: 'var(--dsw-alias-label-primary)', outline: 'none',
-      },
-      textarea: {
-        width: '100%', minHeight: '56px', padding: '6px 9px', boxSizing: 'border-box', resize: 'vertical',
-        borderRadius: 'var(--dsw-radius-sm, 6px)', font: 'inherit', fontSize: '12px', lineHeight: 1.5,
-        border: '1px solid var(--dsw-alias-border-l3)', background: 'transparent',
-        color: 'var(--dsw-alias-label-primary)', outline: 'none',
-      },
-      empty: { padding: '28px 16px', textAlign: 'center', display: 'grid', gap: '8px', color: 'var(--dsw-alias-label-caption)', fontSize: '12px', lineHeight: 1.7 },
-      error: { margin: '8px 12px', padding: '8px 10px', borderRadius: 'var(--dsw-radius-sm, 6px)', fontSize: '11px', color: 'var(--dsw-alias-label-primary)', background: 'color-mix(in srgb, #d9534f 16%, transparent)' },
+    // 样式用 dpr- 前缀隔离，全部挂在 .dpr-root 下；药丸/圆形控件显式
+    // `corner-shape: round` 抵消宿主全局的 superellipse，卡片保留 squircle 圆角。
+    const CSS = `
+.dpr-root {
+  --dpr-accent: var(--dsw-alias-state-business-primary);
+  --dpr-canvas: color-mix(in srgb, var(--dsw-alias-bg-base) 94%, var(--dsw-alias-label-primary) 6%);
+  --dpr-surface: var(--dsw-alias-bg-layer-2);
+  --dpr-surface-muted: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 64%, transparent);
+  --dpr-glass: color-mix(in srgb, var(--dpr-canvas) 72%, transparent);
+  --dpr-hairline: var(--dsw-alias-border-l2);
+  --dpr-hairline-strong: var(--dsw-alias-border-l3);
+  --dpr-edge-light: inset 0 0.5px 0 rgba(255, 255, 255, 0.85);
+  --dpr-shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 30px -18px rgba(15, 23, 42, 0.22);
+  --dpr-shadow-accent: 0 6px 16px -6px color-mix(in srgb, var(--dpr-accent) 55%, transparent);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-family: inherit;
+  -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(140% 58% at 100% -8%, color-mix(in srgb, var(--dpr-accent) 9%, transparent), transparent 70%),
+    var(--dpr-canvas);
+}
+body[data-ds-dark-theme] .dpr-root {
+  --dpr-surface-muted: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 72%, transparent);
+  --dpr-glass: color-mix(in srgb, var(--dpr-canvas) 70%, transparent);
+  --dpr-edge-light: inset 0 0.5px 0 rgba(255, 255, 255, 0.07);
+  --dpr-shadow-soft: 0 1px 1px rgba(0, 0, 0, 0.24), 0 16px 34px -18px rgba(0, 0, 0, 0.62);
+  --dpr-shadow-accent: 0 8px 18px -8px color-mix(in srgb, var(--dpr-accent) 45%, transparent);
+}
+.dpr-root *,
+.dpr-root *::before,
+.dpr-root *::after { box-sizing: border-box; }
+
+.dpr-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior: contain;
+}
+
+.dpr-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 11px;
+  background: var(--dpr-glass);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 0.5px solid var(--dpr-hairline);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dpr-topbar { background: var(--dpr-canvas); }
+}
+
+.dpr-title-block { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dpr-title-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dpr-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  color: var(--dsw-alias-label-primary);
+}
+.dpr-count-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  corner-shape: round;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--dsw-alias-label-secondary);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+}
+.dpr-workspace {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dpr-workspace-icon { flex: none; display: inline-flex; opacity: 0.75; }
+.dpr-workspace-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.dpr-icon-btn,
+.dpr-primary-btn,
+.dpr-secondary-btn,
+.dpr-back-btn,
+.dpr-danger-btn {
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease,
+    transform 0.12s ease, filter 0.18s ease, opacity 0.18s ease;
+}
+.dpr-icon-btn:focus-visible,
+.dpr-primary-btn:focus-visible,
+.dpr-secondary-btn:focus-visible,
+.dpr-back-btn:focus-visible,
+.dpr-danger-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dpr-accent) 32%, transparent);
+}
+.dpr-icon-btn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  corner-shape: round;
+  border: 0.5px solid var(--dpr-hairline);
+  background: var(--dpr-surface-muted);
+  color: var(--dsw-alias-label-secondary);
+}
+.dpr-icon-btn svg { transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1); }
+@media (hover: hover) {
+  .dpr-icon-btn:hover {
+    background: var(--dpr-surface);
+    border-color: var(--dpr-hairline-strong);
+    color: var(--dsw-alias-label-primary);
+  }
+  .dpr-icon-btn:hover svg { transform: rotate(45deg); }
+}
+.dpr-icon-btn:active { transform: scale(0.93); }
+.dpr-primary-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 13px 0 10px;
+  border: none;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dpr-accent);
+  color: var(--dsw-alias-label-primary-inverted);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: var(--dpr-shadow-accent);
+}
+@media (hover: hover) {
+  .dpr-primary-btn:hover { filter: brightness(1.07); transform: translateY(-0.5px); }
+}
+.dpr-primary-btn:active { transform: scale(0.96); filter: brightness(0.97); }
+.dpr-primary-btn:disabled { opacity: 0.5; cursor: default; box-shadow: none; transform: none; filter: none; }
+.dpr-secondary-btn,
+.dpr-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  corner-shape: round;
+  border: 0.5px solid var(--dpr-hairline);
+  background: var(--dpr-surface-muted);
+  color: var(--dpr-accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.dpr-back-btn { padding: 0 12px 0 7px; gap: 2px; }
+.dpr-back-btn svg { transform: rotate(180deg); }
+@media (hover: hover) {
+  .dpr-secondary-btn:hover,
+  .dpr-back-btn:hover { background: var(--dpr-surface); border-color: var(--dpr-hairline-strong); }
+}
+.dpr-secondary-btn:active,
+.dpr-back-btn:active { transform: scale(0.96); }
+.dpr-secondary-btn:disabled,
+.dpr-back-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+.dpr-danger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 13px 0 10px;
+  border-radius: 999px;
+  corner-shape: round;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-error-secondary) 28%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-secondary) 10%, transparent);
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .dpr-danger-btn:hover { background: color-mix(in srgb, var(--dsw-alias-state-error-secondary) 16%, transparent); }
+}
+.dpr-danger-btn:active { transform: scale(0.96); }
+.dpr-danger-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+.dpr-spacer { flex: 1 1 auto; }
+
+.dpr-content { padding: 12px 14px 30px; display: flex; flex-direction: column; gap: 12px; }
+.dpr-card {
+  background: color-mix(in srgb, var(--dpr-surface) 88%, transparent);
+  border: 0.5px solid var(--dpr-hairline);
+  border-radius: 20px;
+  box-shadow: var(--dpr-edge-light), var(--dpr-shadow-soft);
+}
+
+.dpr-group-card { padding: 6px; display: flex; flex-direction: column; gap: 1px; }
+.dpr-group-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.16s ease, opacity 0.16s ease;
+}
+@media (hover: hover) {
+  .dpr-group-head:hover { background: var(--dsw-alias-interactive-bg-hover); }
+}
+.dpr-caret {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-caption);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.dpr-caret-open { transform: rotate(90deg); }
+.dpr-group-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+  color: var(--dsw-alias-label-secondary);
+}
+.dpr-group-count { flex: none; font-size: 10.5px; line-height: 1; color: var(--dsw-alias-label-caption); }
+
+.dpr-rule {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 10px 8px 24px;
+  border-radius: 12px;
+  cursor: pointer;
+  color: var(--dsw-alias-label-primary);
+  transition: background-color 0.16s ease, transform 0.12s ease, opacity 0.16s ease;
+}
+@media (hover: hover) {
+  .dpr-rule:hover { background: var(--dsw-alias-interactive-bg-hover); }
+}
+.dpr-rule:active { background: var(--dsw-alias-interactive-bg-active); transform: scale(0.994); }
+.dpr-rule:hover .dpr-disclosure { opacity: 0.9; transform: translateX(1px); }
+.dpr-rule-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+}
+.dpr-disclosure {
+  flex: none;
+  display: inline-flex;
+  color: var(--dsw-alias-label-caption);
+  opacity: 0.55;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.dpr-dragging { opacity: 0.42; }
+.dpr-drop-before::before,
+.dpr-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  border-radius: 2px;
+  corner-shape: round;
+  background: var(--dpr-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--dpr-accent) 65%, transparent);
+  pointer-events: none;
+  z-index: 3;
+}
+.dpr-drop-before::before { top: -1px; }
+.dpr-drop-after::after { bottom: -1px; }
+
+.dpr-detail { padding: 14px 16px 30px; display: flex; flex-direction: column; gap: 14px; }
+.dpr-detail-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.018em;
+  line-height: 1.34;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+.dpr-tag-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: -4px; }
+.dpr-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  corner-shape: round;
+  border: 0.5px solid color-mix(in srgb, var(--dpr-accent) 18%, transparent);
+  background: color-mix(in srgb, var(--dpr-accent) 12%, transparent);
+  color: var(--dpr-accent);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dpr-scenario-card { padding: 14px 16px; }
+.dpr-card-eyebrow {
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dpr-scenario { margin: 0; font-size: 13px; line-height: 1.7; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.dpr-section { overflow: hidden; }
+.dpr-section-head { display: flex; align-items: center; gap: 8px; padding: 13px 14px 11px; cursor: pointer; user-select: none; }
+.dpr-section-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dpr-tone, var(--dpr-accent));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dpr-tone, var(--dpr-accent)) 16%, transparent);
+}
+.dpr-section-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--dsw-alias-label-primary);
+}
+.dpr-section-count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+.dpr-section-head .dpr-caret { opacity: 0.8; }
+.dpr-items { margin: 0; padding: 0 14px 14px; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.dpr-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+.dpr-item-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-top: 0.72em;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dpr-tone, var(--dpr-accent));
+  opacity: 0.9;
+}
+.dpr-tone-good { --dpr-tone: var(--dsw-alias-state-success-primary); }
+.dpr-tone-bad { --dpr-tone: var(--dsw-alias-state-error-primary); }
+.dpr-tone-check { --dpr-tone: var(--dpr-accent); }
+.dpr-actions { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 2px 2px 0; }
+.dpr-detail-id {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--dsw-alias-label-caption);
+}
+
+.dpr-form-card { padding: 2px 16px; display: flex; flex-direction: column; }
+.dpr-field { display: flex; flex-direction: column; gap: 5px; padding: 12px 0; }
+.dpr-field + .dpr-field { border-top: 0.5px solid var(--dpr-hairline); }
+.dpr-field-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+  color: var(--dsw-alias-label-tertiary);
+  transition: color 0.18s ease;
+}
+.dpr-field:focus-within .dpr-field-label { color: var(--dpr-accent); }
+.dpr-input,
+.dpr-textarea {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--dsw-alias-label-primary);
+  caret-color: var(--dpr-accent);
+}
+.dpr-input { height: 24px; line-height: 24px; }
+.dpr-textarea {
+  min-height: 58px;
+  max-height: 220px;
+  line-height: 1.65;
+  resize: none;
+  field-sizing: content;
+  overflow-y: auto;
+}
+.dpr-input::placeholder,
+.dpr-textarea::placeholder { color: var(--dsw-alias-label-caption); opacity: 0.7; }
+
+.dpr-empty-wrap { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; padding: 18px 14px 30px; }
+.dpr-empty-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 34px 22px;
+  border-radius: 24px;
+  text-align: center;
+  background: color-mix(in srgb, var(--dpr-surface) 72%, transparent);
+  border: 0.5px solid var(--dpr-hairline);
+  box-shadow: var(--dpr-edge-light), var(--dpr-shadow-soft);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+}
+.dpr-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 2px;
+  border-radius: 17px;
+  color: var(--dpr-accent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--dpr-accent) 18%, transparent), color-mix(in srgb, var(--dpr-accent) 8%, transparent));
+  border: 0.5px solid color-mix(in srgb, var(--dpr-accent) 16%, transparent);
+}
+.dpr-empty-title { font-size: 14.5px; font-weight: 600; letter-spacing: -0.005em; color: var(--dsw-alias-label-primary); }
+.dpr-empty-desc { max-width: 230px; font-size: 11.5px; line-height: 1.65; color: var(--dsw-alias-label-tertiary); }
+.dpr-empty-action { margin-top: 6px; }
+
+.dpr-state {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 24px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dpr-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  corner-shape: round;
+  border: 2px solid color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
+  border-top-color: var(--dpr-accent);
+  animation: dpr-spin 0.8s linear infinite;
+}
+@keyframes dpr-spin { to { transform: rotate(360deg); } }
+.dpr-error-card {
+  margin: 16px 14px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-error-secondary) 26%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-secondary) 10%, transparent);
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.dpr-error-card svg { flex: none; margin-top: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dpr-root *,
+  .dpr-root *::before,
+  .dpr-root *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+`;
+
+    /** 把界面样式挂进 document.head；插件卸载时移除自己创建的那一份。 */
+    function mountStyle() {
+      if (typeof document === 'undefined') return function () {};
+      let style = document.getElementById(STYLE_ID);
+      const created = !style;
+      if (!style) {
+        style = document.createElement('style');
+        style.id = STYLE_ID;
+        document.head.appendChild(style);
+      }
+      style.textContent = CSS;
+      return function () {
+        if (created && style.parentNode) style.parentNode.removeChild(style);
+      };
+    }
+
+    const ICONS = {
+      chevron: ['M9.5 6 15.5 12 9.5 18'],
+      refresh: ['M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8', 'M21 3v5h-5'],
+      plus: ['M12 5v14', 'M5 12h14'],
+      folder: ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
+      trash: ['M3 6h18', 'M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2', 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6', 'M10 11v6', 'M14 11v6'],
+      alert: ['M12 3.5 2.8 19.5h18.4L12 3.5z', 'M12 9.5v4.5', 'M12 16.8h.01'],
+      doc: ['M7 3.5h7.5L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z', 'M14 3.5V8h4.5', 'M8.5 12.5h7', 'M8.5 16h4.5'],
     };
+
+    /** 24 网格线性图标。 */
+    function icon(name, size) {
+      const paths = ICONS[name] || [];
+      return h('svg', {
+        viewBox: '0 0 24 24',
+        width: size,
+        height: size,
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: name === 'plus' ? 2 : 1.7,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': true,
+        focusable: 'false',
+      }, paths.map(function (d, index) {
+        return h('path', { key: index, d: d });
+      }));
+    }
 
     /** 一条规则的折叠段。 */
     function Section(props) {
       const [open, setOpen] = useState(true);
       const items = props.items || [];
       if (items.length === 0) return null;
-      return h('div', { style: s.block },
-        h('div', { style: s.blockHead, onClick: function () { setOpen(!open); } },
-          h('span', null, (open ? '▾ ' : '▸ ') + props.label),
-          h('span', { style: { opacity: 0.6, fontWeight: 400 } }, String(items.length)),
+      const tone = props.tone || 'check';
+      return h('div', { className: 'dpr-card dpr-section' },
+        h('div', {
+          className: 'dpr-section-head',
+          onClick: function () { setOpen(!open); },
+          'aria-expanded': open,
+        },
+          h('span', { className: 'dpr-section-dot dpr-tone-' + tone }),
+          h('span', { className: 'dpr-section-label' }, props.label),
+          h('span', { className: 'dpr-section-count' }, String(items.length)),
+          h('span', { className: 'dpr-caret' + (open ? ' dpr-caret-open' : '') }, icon('chevron', 11)),
         ),
-        open ? items.map(function (text, index) {
-          return h('p', { key: index, style: s.item }, h('span', { style: s.dot }, '·'), text);
-        }) : null,
+        open ? h('ul', { className: 'dpr-items' },
+          items.map(function (text, index) {
+            return h('li', { key: index, className: 'dpr-item dpr-tone-' + tone },
+              h('span', { className: 'dpr-item-dot' }),
+              h('span', null, text),
+            );
+          })) : null,
       );
     }
 
@@ -291,6 +802,13 @@ window.__ModuleLoader__.load({
         return node ? node.rules.map(function (rule) { return rule.id; }) : [];
       }
 
+      /** 子树里的规则总数（分组行右侧的小计数）。 */
+      function subtreeCount(node) {
+        let total = node.rules.length;
+        node.children.forEach(function (child) { total += subtreeCount(child); });
+        return total;
+      }
+
       function startNew() {
         setDraft(Object.assign({}, EMPTY_DRAFT));
         setView({ mode: 'edit', id: 'new' });
@@ -342,66 +860,106 @@ window.__ModuleLoader__.load({
         });
       }
 
-      const head = h('div', { style: s.bar },
-        h('div', { style: s.barText },
-          h('span', { style: s.titleLine },
-            h('span', { style: s.title }, workspaceLabel(cwd) + '项目规范'),
-            h('span', { style: s.titleCount }, '现有' + rules.length + '条'),
+      const head = h('div', { className: 'dpr-topbar' },
+        h('div', { className: 'dpr-title-block' },
+          h('div', { className: 'dpr-title-line' },
+            h('span', { className: 'dpr-title' }, '项目规范'),
+            h('span', { className: 'dpr-count-pill' }, '现有' + rules.length + '条'),
+          ),
+          h('div', { className: 'dpr-workspace' },
+            h('span', { className: 'dpr-workspace-icon' }, icon('folder', 12)),
+            h('span', { className: 'dpr-workspace-text' }, workspaceLabel(cwd)),
           ),
         ),
-        h('button', { type: 'button', style: s.iconBtn, title: '刷新', onClick: function () { load(cwd); } }, '⟳'),
-        h('button', { type: 'button', style: s.addBtn, onClick: startNew }, '新建'),
+        h('button', {
+          type: 'button', className: 'dpr-icon-btn', title: '刷新', 'aria-label': '刷新',
+          onClick: function () { load(cwd); },
+        }, icon('refresh', 15)),
+        h('button', { type: 'button', className: 'dpr-primary-btn', onClick: startNew },
+          icon('plus', 13), '新建'),
       );
 
       if (!cwd) {
-        return h('div', { style: s.root }, head, h('div', { style: s.empty }, '还没有取到当前会话的工作目录。'));
+        return h('div', { className: 'dpr-root' },
+          h('div', { className: 'dpr-view' },
+            head,
+            h('div', { className: 'dpr-state' }, '还没有取到当前会话的工作目录。'),
+          ),
+        );
       }
       if (error) {
-        return h('div', { style: s.root }, head, h('div', { style: s.error }, error));
+        return h('div', { className: 'dpr-root' },
+          h('div', { className: 'dpr-view' },
+            head,
+            h('div', { className: 'dpr-error-card' }, icon('alert', 15), h('span', null, error)),
+          ),
+        );
       }
       if (data === null) {
-        return h('div', { style: s.root }, head, h('div', { style: s.empty }, '加载中…'));
+        return h('div', { className: 'dpr-root' },
+          h('div', { className: 'dpr-view' },
+            head,
+            h('div', { className: 'dpr-state' },
+              h('span', { className: 'dpr-spinner' }),
+              h('span', null, '加载中…'),
+            ),
+          ),
+        );
       }
+
+      function backToList() { setView({ mode: 'list', id: null }); }
 
       // 详情页 / 编辑页：整块替换，带返回
       if (view.mode === 'detail') {
         const rule = rules.filter(function (item) { return item.id === view.id; })[0];
         if (!rule) {
-          return h('div', { style: s.root },
-            h('div', { style: s.detailHead },
-              h('button', { type: 'button', style: s.back, onClick: function () { setView({ mode: 'list', id: null }); } }, '← 返回'),
+          return h('div', { className: 'dpr-root' },
+            h('div', { className: 'dpr-view' },
+              h('div', { className: 'dpr-topbar' },
+                h('button', { type: 'button', className: 'dpr-back-btn', onClick: backToList },
+                  icon('chevron', 12), '返回'),
+              ),
+              h('div', { className: 'dpr-state' }, '这条规则已经不在了。'),
             ),
-            h('div', { style: s.empty }, '这条规则已经不在了。'),
           );
         }
-        return h('div', { style: s.root },
-          h('div', { style: s.detailHead },
-            h('button', { type: 'button', style: s.back, onClick: function () { setView({ mode: 'list', id: null }); } }, '← 返回'),
-            h('span', { style: { flex: 1 } }),
-            h('button', { type: 'button', style: s.btn, onClick: function () { startEdit(rule); } }, '编辑'),
-          ),
-          h('div', { style: s.detailBody },
-            h('p', { style: s.detailTitle }, rule.title),
-            h('div', null, h('span', { style: s.tagPill }, rule.tag)),
-            rule.scenario ? h('p', { style: s.scenario }, rule.scenario) : null,
-            h(Section, { label: '正例', items: rule.positive }),
-            h(Section, { label: '反例', items: rule.negative }),
-            h(Section, { label: '检查清单', items: rule.checklist }),
-            h('div', { style: s.actions },
-              h('button', { type: 'button', style: s.btnDanger, onClick: function () { remove(rule.id); }, disabled: busy }, '删除'),
-              h('span', { style: Object.assign({}, s.meta, { marginLeft: 'auto' }) }, rule.id),
+        return h('div', { className: 'dpr-root' },
+          h('div', { className: 'dpr-view' },
+            h('div', { className: 'dpr-topbar' },
+              h('button', { type: 'button', className: 'dpr-back-btn', onClick: backToList },
+                icon('chevron', 12), '返回'),
+              h('span', { className: 'dpr-spacer' }),
+              h('button', { type: 'button', className: 'dpr-secondary-btn', onClick: function () { startEdit(rule); } }, '编辑'),
+            ),
+            h('div', { className: 'dpr-detail' },
+              h('h2', { className: 'dpr-detail-title' }, rule.title),
+              h('div', { className: 'dpr-tag-row' }, h('span', { className: 'dpr-tag-pill' }, rule.tag)),
+              rule.scenario ? h('div', { className: 'dpr-card dpr-scenario-card' },
+                h('div', { className: 'dpr-card-eyebrow' }, '适用场景'),
+                h('p', { className: 'dpr-scenario' }, rule.scenario),
+              ) : null,
+              h(Section, { label: '正例', tone: 'good', items: rule.positive }),
+              h(Section, { label: '反例', tone: 'bad', items: rule.negative }),
+              h(Section, { label: '检查清单', tone: 'check', items: rule.checklist }),
+              h('div', { className: 'dpr-actions' },
+                h('button', {
+                  type: 'button', className: 'dpr-danger-btn', onClick: function () { remove(rule.id); }, disabled: busy,
+                }, icon('trash', 13), '删除'),
+                h('span', { className: 'dpr-detail-id' }, rule.id),
+              ),
             ),
           ),
         );
       }
 
       if (view.mode === 'edit') {
-        function field(name, label, multiline) {
-          return h('div', { style: s.field },
-            h('span', { style: s.label }, label),
+        function field(name, label, multiline, placeholder) {
+          return h('div', { className: 'dpr-field' },
+            h('span', { className: 'dpr-field-label' }, label),
             h(multiline ? 'textarea' : 'input', {
-              style: multiline ? s.textarea : s.input,
+              className: multiline ? 'dpr-textarea' : 'dpr-input',
               value: draft[name],
+              placeholder: placeholder,
               onChange: function (event) {
                 const next = Object.assign({}, draft);
                 next[name] = event.target.value;
@@ -410,23 +968,27 @@ window.__ModuleLoader__.load({
             }),
           );
         }
-        return h('div', { style: s.root },
-          h('div', { style: s.detailHead },
-            h('button', {
-              type: 'button', style: s.back, disabled: busy,
-              onClick: function () { setView(view.id === 'new' ? { mode: 'list', id: null } : { mode: 'detail', id: view.id }); },
-            }, '← 返回'),
-            h('span', { style: { flex: 1 } }),
-            h('button', { type: 'button', style: s.btnPrimary, onClick: save, disabled: busy }, '保存'),
-          ),
-          h('div', { style: s.detailBody },
-            h('div', { style: s.form },
-              field('tag', 'tag（点号分层）', false),
-              field('title', '标题', false),
-              field('scenario', '适用场景', true),
-              field('positive', '正例（每行一条）', true),
-              field('negative', '反例（每行一条）', true),
-              field('checklist', '检查清单（每行一条）', true),
+        return h('div', { className: 'dpr-root' },
+          h('div', { className: 'dpr-view' },
+            h('div', { className: 'dpr-topbar' },
+              h('button', {
+                type: 'button', className: 'dpr-back-btn', disabled: busy,
+                onClick: function () {
+                  setView(view.id === 'new' ? { mode: 'list', id: null } : { mode: 'detail', id: view.id });
+                },
+              }, icon('chevron', 12), '返回'),
+              h('span', { className: 'dpr-spacer' }),
+              h('button', { type: 'button', className: 'dpr-primary-btn', onClick: save, disabled: busy }, '保存'),
+            ),
+            h('div', { className: 'dpr-detail' },
+              h('div', { className: 'dpr-card dpr-form-card' },
+                field('tag', 'tag（点号分层）', false, '接口.错误处理'),
+                field('title', '标题', false, '接口错误统一走 errorHandler'),
+                field('scenario', '适用场景', true, '什么时候该用这条规则'),
+                field('positive', '正例（每行一条）', true, '统一走 errorHandler 后 toast'),
+                field('negative', '反例（每行一条）', true, '裸 try/catch 吞掉错误'),
+                field('checklist', '检查清单（每行一条）', true, '禁止裸 try/catch'),
+              ),
             ),
           ),
         );
@@ -589,69 +1151,67 @@ window.__ModuleLoader__.load({
         };
       }
 
-      /** 行上的指示线：按解析出的落点画上沿或下沿。 */
-      function dropShadow(id) {
-        if (!dropHint || dropHint.dropId !== id) return 'none';
-        return dropHint.side === 'before'
-          ? 'inset 0 2px 0 0 var(--dsw-alias-state-business-primary)'
-          : 'inset 0 -2px 0 0 var(--dsw-alias-state-business-primary)';
+      /** 行上的落点指示：按解析出的落点画上沿或下沿。 */
+      function dropClass(id) {
+        if (!dropHint || dropHint.dropId !== id) return '';
+        return dropHint.side === 'before' ? ' dpr-drop-before' : ' dpr-drop-after';
       }
 
       /** 一条规则对应的行（树里最深的那层）。 */
       function ruleRow(rule, depth, parentPath, keys, index) {
+        const dragging = drag && drag.kind === 'rule' && drag.parent === parentPath && drag.key === rule.id;
         return h('div', Object.assign({
           key: 'r-' + rule.id,
-          style: Object.assign({}, s.rule, {
-            paddingLeft: (20 + depth * 16) + 'px',
-            boxShadow: dropShadow('r-' + rule.id),
-          }),
-          onMouseEnter: function (event) {
-            event.currentTarget.style.background = 'var(--dsw-alias-interactive-bg-hover)';
-          },
-          onMouseLeave: function (event) {
-            event.currentTarget.style.background = 'transparent';
-          },
+          className: 'dpr-rule' + (dragging ? ' dpr-dragging' : '') + dropClass('r-' + rule.id),
+          style: { paddingLeft: (20 + depth * 16) + 'px' },
           onClick: function () { setView({ mode: 'detail', id: rule.id }); },
         }, dragProps('rule', parentPath, rule.id, parentPath, 'r-' + rule.id)),
-          h('span', { style: s.ruleTitle }, rule.title),
+          h('span', { className: 'dpr-rule-title' }, rule.title),
+          h('span', { className: 'dpr-disclosure' }, icon('chevron', 11)),
         );
       }
 
-      /** 递归渲染子树：分组行开合，深度决定缩进。 */
+      /** 递归渲染子树：分组行开合，深度决定缩进；顶层分组各包成一张卡片。 */
       function renderNodes(node, depth) {
         const names = arrange(Array.from(node.children.keys()), order.nodes[node.path]);
-        const rows = [];
+        const out = [];
         names.forEach(function (name) {
           const child = node.children.get(name);
           const open = expanded[child.path] === true;
-          rows.push(h('div', Object.assign({
+          const dragging = drag && drag.kind === 'node' && drag.parent === node.path && drag.key === name;
+          const total = subtreeCount(child);
+          const rows = [h('div', Object.assign({
             key: 'n-' + child.path,
-            style: Object.assign({}, s.groupHead, {
-              padding: '6px 6px',
-              paddingLeft: (8 + depth * 16) + 'px',
-              boxShadow: dropShadow('n-' + child.path),
-            }),
+            className: 'dpr-group-head' + (dragging ? ' dpr-dragging' : '') + dropClass('n-' + child.path),
+            style: { paddingLeft: (10 + depth * 16) + 'px' },
             onClick: function () {
               const next = Object.assign({}, expanded);
               next[child.path] = !open;
               setExpanded(next);
             },
           }, dragProps('node', node.path, name, child.path, 'n-' + child.path)),
-            h('span', { style: s.caret }, open ? '▾' : '▸'),
-            h('span', { style: s.groupName }, name),
-          ));
-          if (!open) return;
-          const ruleKeys = child.rules.map(function (rule) { return rule.id; });
-          const orderedRuleKeys = arrange(ruleKeys, order.rules[child.path]);
-          const byId = new Map();
-          child.rules.forEach(function (rule) { byId.set(rule.id, rule); });
-          orderedRuleKeys.forEach(function (id, index) {
-            const rule = byId.get(id);
-            if (rule) rows.push(ruleRow(rule, depth + 1, child.path, orderedRuleKeys, index));
-          });
-          rows.push.apply(rows, renderNodes(child, depth + 1));
+            h('span', { className: 'dpr-caret' + (open ? ' dpr-caret-open' : '') }, icon('chevron', 11)),
+            h('span', { className: 'dpr-group-name' }, name),
+            total > 0 ? h('span', { className: 'dpr-group-count' }, String(total)) : null,
+          )];
+          if (open) {
+            const ruleKeys = child.rules.map(function (rule) { return rule.id; });
+            const orderedRuleKeys = arrange(ruleKeys, order.rules[child.path]);
+            const byId = new Map();
+            child.rules.forEach(function (rule) { byId.set(rule.id, rule); });
+            orderedRuleKeys.forEach(function (id, index) {
+              const rule = byId.get(id);
+              if (rule) rows.push(ruleRow(rule, depth + 1, child.path, orderedRuleKeys, index));
+            });
+            rows.push.apply(rows, renderNodes(child, depth + 1));
+          }
+          if (depth === 0) {
+            out.push(h('div', { key: 'card-' + child.path, className: 'dpr-card dpr-group-card' }, rows));
+          } else {
+            out.push.apply(out, rows);
+          }
         });
-        return rows;
+        return out;
       }
 
       /** 放置回调（在 dragProps 里引用，声明提前到调用点之前）。 */
@@ -663,20 +1223,32 @@ window.__ModuleLoader__.load({
       }
 
       const body = tree.children.size === 0
-        ? h('div', { style: s.empty },
-          h('div', null, '本工作区还没有规则。'),
-          h('div', { style: { fontSize: '11px' } }, '可以让 AI 用 add_rule 落盘，或点上面的「新建」。'))
-        : renderNodes(tree, 0);
+        ? h('div', { className: 'dpr-empty-wrap' },
+          h('div', { className: 'dpr-empty-card' },
+            h('div', { className: 'dpr-empty-icon' }, icon('doc', 24)),
+            h('div', { className: 'dpr-empty-title' }, '本工作区还没有规则'),
+            h('div', { className: 'dpr-empty-desc' }, '可以让 AI 用 add_rule 落盘，或点上面的「新建」。'),
+            h('button', {
+              type: 'button', className: 'dpr-primary-btn dpr-empty-action', onClick: startNew,
+            }, icon('plus', 13), '新建规则'),
+          ))
+        : h('div', { className: 'dpr-content' }, renderNodes(tree, 0));
 
-      return h('div', { style: s.root },
-        head,
-        h('div', { style: s.scroll }, body),
+      return h('div', { className: 'dpr-root' },
+        h('div', { className: 'dpr-view' },
+          head,
+          body,
+        ),
       );
     }
 
     return {
       inject: ['slots', 'sidebarRightTabs', 'sidebarRight'],
       apply(ctx) {
+        ctx.effect(function () {
+          return mountStyle();
+        }, 'project-rules: styles');
+
         ctx.effect(function () {
           return ctx.sidebarRightTabs.register({
             id: ID,
